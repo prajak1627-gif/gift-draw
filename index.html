@@ -17,7 +17,7 @@ body{margin:0;min-height:100vh;font-family:Mitr,"Leelawadee UI",Thonburi,sans-se
 </head>
 <body>
 <style>
-main{max-width:920px;margin:0 auto;padding:16px 16px 60px}
+main{max-width:1100px;margin:0 auto;padding:16px 16px 60px}
 #side{font-size:14px;padding:12px}
 #setDrop[open]>summary{margin-bottom:14px}
 #side h2{font-size:16px;margin:14px 0 8px}
@@ -52,10 +52,10 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
 <div id="giftView">
 
 <style>
-#lJarSlot>button{width:min(280px,75vw);cursor:pointer;background:none;border:0;padding:0}
+#lJarSlot>button{width:max(240px,min(480px,82vw,62vh));cursor:pointer;background:none;border:0;padding:0}
 #lJarSlot svg{width:100%;display:block;overflow:visible}
 .stage{display:flex;flex-direction:column;align-items:center}
-#jar{width:min(280px,75vw);cursor:pointer;background:none;border:0;border-radius:20px;padding:0;transform-origin:50% 90%}
+#jar{width:max(240px,min(480px,82vw,62vh));cursor:pointer;background:none;border:0;border-radius:20px;padding:0;transform-origin:50% 90%}
 #jar svg{width:100%;display:block;overflow:visible}
 #jar.shake{animation:shake .18s linear 8}
 #jar.shake .slip{animation:jiggle .24s ease-in-out 6 alternate}
@@ -102,7 +102,8 @@ details summary:focus-visible{outline:3px solid var(--gold)}
 .box.open .lid{transform:translate(12px,-18px) rotate(18deg)}
 #boxCard{color:#f7e7b4;background:radial-gradient(ellipse at 50% 0,#4b1530,#170711 75%);border:2px solid #c99a35;outline:1px solid #c99a3588;outline-offset:-9px;padding:26px 24px}
 #boxCard h2{text-align:center;letter-spacing:1px;margin-bottom:22px}
-#boxCard .boxes{gap:22px 18px;grid-template-columns:repeat(auto-fill,minmax(112px,1fr))}
+#boxCard .boxes{gap:28px 24px;grid-template-columns:repeat(auto-fit,minmax(min(190px,42%),1fr));justify-items:center}
+#boxCard .box{max-width:260px}
 .box svg{filter:drop-shadow(0 0 7px #f2c14e55);transition:transform .2s,filter .2s}
 .box:not(:disabled):hover svg,.box:not(:disabled):focus-visible svg{filter:drop-shadow(0 0 18px #ffd66bcc)}
 .spark{transform-box:fill-box;transform-origin:center;animation:twinkle 2.6s ease-in-out infinite;opacity:0}
@@ -209,7 +210,7 @@ details summary:focus-visible{outline:3px solid var(--gold)}
 @keyframes spin{to{rotate:360deg}}
 #show>:not(#rays){position:relative}
 #head{font-size:clamp(22px,6vw,34px);font-weight:500;color:#fff;text-shadow:0 0 18px #ff6ad5}
-#big{width:min(300px,70vw,38vh)}
+#big{width:min(460px,80vw,46vh)}
 #big svg{width:100%;display:block;overflow:visible;filter:drop-shadow(0 0 30px #7fe9ff99)}
 #big.go{animation:quake .16s linear infinite}
 #big.hard{animation-duration:.08s;scale:1.12;transition:scale 1.2s}
@@ -237,7 +238,7 @@ details summary:focus-visible{outline:3px solid var(--gold)}
 
 <script>
 // วาง Web app URL จาก Apps Script ตรงนี้ (ลงท้ายด้วย /exec) ถ้าเว้นว่าง จะเก็บข้อมูลในเครื่องอย่างเดียว
-const GAS_URL='';
+const GAS_URL='https://script.google.com/macros/s/AKfycbzz1NIWU0iOBkQVQEoIXpY97VYMXoLGcFTgdQMytfdofD_cN3pwsGkY-4bQD1GQbgznqg/exec';
 const $=id=>document.getElementById(id), KEY='giftdraw-v1';
 const COLORS=['#c8333f','#2f7d6d','#e0952b','#5563b8','#a8478a','#3d8fc4'];
 let S={mode:'name',people:'',gifts:'',noSelf:true,game:null};
@@ -331,16 +332,16 @@ function drawJar(g=$('slips'),names=S.game.people,list=pending().filter(i=>i!==S
   g.textContent='';
   list=[...list];
   const cols=list.length>24?4:list.length>10?3:2, rows=Math.ceil(list.length/cols);
-  const w=168/cols, step=Math.min(28,148/Math.max(rows,1));
+  const w=168/cols, step=Math.min(40,160/Math.max(rows,1));
   shuffle(list).forEach((p,n)=>{
-    const x=36+(n%cols)*w, y=278-step*(Math.floor(n/cols)+1), h=Math.max(Math.min(step-3,22),6);
+    const x=36+(n%cols)*w, y=278-step*(Math.floor(n/cols)+1), h=Math.max(Math.min(step-3,34),6);
     const s=el('g',{class:'slip'});
     s.style.cssText=`--dx:${rand(41)-20}px;--dy:${-rand(70)}px;--dr:${rand(91)-45}deg`;
     const t=el('g',{transform:`rotate(${rand(17)-8} ${x+w/2} ${y+h/2})`});
     t.append(el('rect',{x:x+2,y,width:w-4,height:h,rx:h/2,fill:COLORS[p%COLORS.length]}));
     if(h>=11){
-      const txt=el('text',{x:x+w/2,y:y+h/2,fill:'#fff','font-size':Math.min(13,h*.65),'text-anchor':'middle','dominant-baseline':'central'});
-      const name=[...names[p]], max=cols===2?11:cols===3?7:5;
+      const txt=el('text',{x:x+w/2,y:y+h/2,fill:'#fff','font-size':Math.min(17,h*.65),'text-anchor':'middle','dominant-baseline':'central'});
+      const name=[...names[p]], max=cols===2?9:cols===3?6:5;
       txt.textContent=name.length>max?name.slice(0,max).join('')+'…':name.join('');
       t.append(txt);
     }
