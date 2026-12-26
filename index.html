@@ -166,6 +166,7 @@ details summary:focus-visible{outline:3px solid var(--gold)}
     <div><label for="gifts">ของขวัญ / เจ้าของของขวัญ</label>
       <textarea id="gifts" placeholder="ว่าง = ใช้รายชื่อผู้จับ"></textarea></div>
   </div>
+  <div class="row"><label style="display:flex;gap:8px;align-items:center">จำนวนของขวัญ <input type="number" id="nGifts" min="1" max="200" inputmode="numeric" placeholder="เท่าคน" style="width:90px;font:inherit;padding:4px 8px;border:2px solid #e3d8c3;border-radius:8px"></label></div>
   <div class="row"><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="noSelf" checked> ห้ามจับได้ของตัวเอง</label></div>
   <div class="row"><button id="start">เริ่มจับของขวัญ</button></div>
   <p class="err" id="err" role="alert"></p>
@@ -289,8 +290,8 @@ const lines=t=>t.split('\n').map(s=>s.trim()).filter(Boolean);
 const label=i=>S.mode==='num'?'หมายเลข '+(i+1):S.game.gifts[i];
 const allowed=(p,g)=>!S.game.noSelf||S.game.people[p]!==S.game.gifts[g];
 
-// ตรวจว่าคนที่เหลือทุกคนยังจับของได้ครบ (bipartite matching)
-function feasible(people,gifts){
+// จำนวนคู่ (คน-ของขวัญ) สูงสุดที่ยังจับได้ (bipartite matching)
+function maxMatch(people,gifts){
   const owner={};
   const assign=(p,seen)=>gifts.some(g=>{
     if(seen.has(g)||!allowed(p,g))return false;
@@ -298,8 +299,14 @@ function feasible(people,gifts){
     if(owner[g]===undefined||assign(owner[g],seen)){owner[g]=p;return true}
     return false;
   });
-  return people.every(p=>assign(p,new Set()));
+  return people.filter(p=>assign(p,new Set())).length;
 }
+// ของขวัญที่คน p หยิบได้ โดยคนที่เหลือยังจับต่อได้ครบตามจำนวน
+function choices(p){
+  const rest=pending().filter(i=>i!==p), free=freeGifts(), need=Math.min(rest.length,free.length-1);
+  return free.filter(g=>allowed(p,g)&&maxMatch(rest,free.filter(x=>x!==g))===need);
+}
+const eligible=()=>pending().filter(p=>choices(p).length);
 const pending=()=>S.game.people.map((_,i)=>i).filter(i=>!(i in S.game.drawn));
 const freeGifts=()=>S.game.gifts.map((_,i)=>i).filter(i=>!Object.values(S.game.drawn).includes(i));
 
@@ -312,16 +319,17 @@ $('ok').onclick=()=>{$('veil').hidden=true;const f=onOk;onOk=null;f?.()};
 $('cancel').onclick=()=>{$('veil').hidden=true;onOk=null};
 
 function begin(){
-  const people=lines(S.people), gifts=lines(S.gifts).length?lines(S.gifts):[...people];
+  const people=lines(S.people), n=Math.min(200,Math.floor(+S.nGifts)||0);
+  // มีรายการ → ใช้รายการ, ใส่แต่จำนวน → ของขวัญชิ้นที่ 1..n, ไม่ใส่อะไร → ใช้รายชื่อผู้จับ
+  const gifts=lines(S.gifts).length?lines(S.gifts):n>0?Array.from({length:n},(_,i)=>'ของขวัญชิ้นที่ '+(i+1)):[...people];
   const dup=a=>new Set(a).size!==a.length;
   let err='';
   if(people.length<2)err='ใส่ผู้จับอย่างน้อย 2 คน';
   else if(dup(people))err='มีชื่อผู้จับซ้ำกัน เติมนามสกุลหรือแผนกให้ต่างกัน';
   else if(dup(gifts))err='มีชื่อของขวัญซ้ำกัน ใส่ให้ต่างกัน';
-  else if(gifts.length<people.length)err=`ของขวัญมี ${gifts.length} ชิ้น แต่ผู้จับมี ${people.length} คน`;
   if(!err){
     S.game={people,gifts,noSelf:S.noSelf,drawn:{},current:null,order:shuffle(gifts.map((_,i)=>i))};
-    if(!feasible(pending(),freeGifts())){err='เงื่อนไข "ห้ามจับได้ของตัวเอง" ทำให้จับไม่ครบ';S.game=null}
+    if(maxMatch(pending(),freeGifts())<Math.min(people.length,gifts.length)){err='เงื่อนไข "ห้ามจับได้ของตัวเอง" ทำให้จับไม่ครบ';S.game=null}
   }
   $('err').textContent=err;save();render();
 }
@@ -381,14 +389,15 @@ function render(){
   $('mName').setAttribute('aria-pressed',S.mode==='name');
   $('mNum').setAttribute('aria-pressed',S.mode==='num');
   const G=S.game;$('setup').hidden=!!G;$('gameCtl').hidden=!G;$('boxCard').hidden=$('resCard').hidden=!G;
-  if(!G){$('people').value=S.people;$('gifts').value=S.gifts;$('noSelf').checked=S.noSelf;preview();return}
+  if(!G){$('people').value=S.people;$('gifts').value=S.gifts;$('noSelf').checked=S.noSelf;$('nGifts').value=S.nGifts||'';preview();return}
   const left=pending().length, cur=G.current, done=G.people.length-left;
   $('left').textContent=`(เหลือ ${left} คน)`;
   drawJar();
   $('who').innerHTML='';
   if(cur!==null){const b=document.createElement('b');b.textContent=G.people[cur];$('who').append(b)}
   else if(!left)$('who').textContent='🎉 จับครบทุกคนแล้ว';
-  $('shake').disabled=busy||!left||(cur!==null&&!S.auto);
+  else if(!eligible().length)$('who').textContent=`🎁 ของขวัญหมดแล้ว ยังไม่ได้จับ ${left} คน`;
+  $('shake').disabled=busy||(cur===null?!eligible().length:!S.auto);
   $('skip').hidden=cur===null;
   const used=Object.values(G.drawn);
   $('boxes').innerHTML='';
@@ -402,7 +411,7 @@ function render(){
     b.onclick=()=>pick(pos,b);
     $('boxes').append(b);
   });
-  $('count').textContent=`(${done}/${G.people.length})`;
+  $('count').textContent=`(${done}/${Math.min(G.people.length,G.gifts.length)})`;
   $('result').textContent='';
   for(const p in G.drawn){const d=document.createElement('div');d.textContent=`${G.people[p]} → ${label(G.drawn[p])}`;$('result').append(d)}
   if(!used.length)$('result').textContent='ยังไม่มีผล';
@@ -417,12 +426,12 @@ function autoPick(){
   if(open.length)open[rand(open.length)].click();else stopAuto();
 }
 function afterResult(){
-  if(!S.game||!pending().length)stopAuto();
+  if(!S.game||!eligible().length)stopAuto();
   else later(shake,900);
 }
 function startGift(){
   if(!S.auto)return shake();
-  if(busy||!S.game||!pending().length)return;
+  if(busy||!S.game||(S.game.current===null&&!eligible().length))return;
   setAutoRunning();
   if(S.game.current!==null)autoPick();else shake();
 }
@@ -439,9 +448,9 @@ function showAuto(){
 }
 
 function shake(){
-  if(busy||!S.game||S.game.current!==null||!pending().length)return;
+  if(busy||!S.game||S.game.current!==null||!eligible().length)return;
   $('shake').disabled=true;
-  runShow($('jar').querySelector('svg'),S.game.people,pending(),'ไปเลือกกล่อง 🎁',
+  runShow($('jar').querySelector('svg'),S.game.people,eligible(),'ไปเลือกกล่อง 🎁',
     win=>{S.game.current=win;save();render()},
     ()=>{$('boxes').scrollIntoView({behavior:'smooth',block:'center'});later(autoPick,1100)});
 }
@@ -522,8 +531,8 @@ $('lReset').onclick=()=>ask('ล้างรายชื่อผู้โชค
 function pick(pos,btn){
   const G=S.game, p=G.current;
   if(busy||p===null)return;
-  const rest=pending().filter(i=>i!==p), free=freeGifts();
-  const ok=free.filter(g=>allowed(p,g)&&feasible(rest,free.filter(x=>x!==g)));
+  const ok=choices(p);
+  if(!ok.length)return;
   const gift=ok[rand(ok.length)];
   busy=true;btn.classList.add('open');
   setTimeout(()=>{
@@ -538,6 +547,7 @@ $('mName').onclick=()=>{S.mode='name';save();if(S.game)render();else{$('mName').
 $('mNum').onclick=()=>{S.mode='num';save();if(S.game)render();else{$('mNum').setAttribute('aria-pressed',true);$('mName').setAttribute('aria-pressed',false)}};
 $('people').oninput=e=>{S.people=e.target.value;save();preview()};
 $('gifts').oninput=e=>{S.gifts=e.target.value;save()};
+$('nGifts').oninput=e=>{S.nGifts=e.target.value;save()};
 $('noSelf').onchange=e=>{S.noSelf=e.target.checked;save()};
 $('start').onclick=begin;
 $('shake').onclick=$('jar').onclick=startGift;
@@ -569,7 +579,7 @@ showAuto();showTab();
 <script>
 // ---------- เชื่อมกับ Google Sheet ----------
 if(GAS_URL){
-  const SHARED=['mode','people','gifts','noSelf','game','lucky'], PASS='giftdraw-pass';
+  const SHARED=['mode','people','gifts','nGifts','noSelf','game','lucky'], PASS='giftdraw-pass';
   const shared=()=>JSON.stringify(Object.fromEntries(SHARED.map(k=>[k,S[k]])));
   let pass='', ready=false, sending=false, retry=0, synced='';
   try{pass=localStorage.getItem(PASS)||''}catch(e){}
